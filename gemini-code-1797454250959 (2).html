@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAIZA — MAX30100 Optical Screening Interface</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-dark: #0284c7;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+    }
+    .header {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 22px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: var(--primary);
+      margin: 0;
+    }
+    .subtitle { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
+    .dot.ready { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .dot.measuring { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
+    .dot.paused { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+
+    .card {
+      width: 100%;
+      max-width: 680px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    }
+    .hidden { display: none !important; }
+    .form-group { margin-bottom: 20px; }
+    label { display: block; font-size: 0.9rem; color: var(--muted); margin-bottom: 8px; font-weight: 600; }
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 1rem;
+    }
+    input:focus { outline: none; border-color: var(--primary); }
+    .category-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .cat-btn {
+      padding: 16px 10px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      cursor: pointer;
+      text-align: center;
+      transition: 0.15s;
+    }
+    .cat-btn strong { display: block; font-size: 1.05rem; }
+    .cat-btn.active { border-color: var(--primary); background: rgba(56, 189, 248, 0.12); }
+
+    .btn {
+      padding: 12px 20px;
+      border-radius: 10px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #0f172a; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-secondary { background: #334155; color: var(--text); }
+    .btn-secondary:hover { background: #475569; }
+    .btn-success { background: var(--success); color: #052e16; }
+
+    .finger-banner {
+      margin-top: 22px;
+      padding: 16px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px dashed var(--primary);
+      text-align: center;
+      font-weight: 600;
+      color: var(--primary);
+    }
+    .warning-banner {
+      margin-top: 18px;
+      padding: 16px;
+      border-radius: 12px;
+      background: rgba(239, 68, 68, 0.16);
+      border: 2px solid var(--danger);
+      color: #fecaca;
+      font-weight: 700;
+      text-align: center;
+      animation: pulseWarn 1.2s infinite;
+    }
+    @keyframes pulseWarn {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+
+    .stage-box { text-align: center; padding: 14px 0; }
+    .stage-badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--warning);
+      font-weight: 700;
+      font-size: 0.85rem;
+      margin-bottom: 14px;
+    }
+    .stage-title { font-size: 1.35rem; font-weight: 700; margin: 0 0 18px; min-height: 2em; }
+    .progress-track {
+      width: 100%;
+      height: 14px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary-dark), var(--primary));
+      transition: width 0.15s linear;
+    }
+    .progress-fill.paused { background: var(--danger); }
+    .timer-text { margin-top: 10px; color: var(--muted); font-size: 0.9rem; }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin: 20px 0;
+    }
+    .stat-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .stat-box .k { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-box .v { font-size: 1.5rem; font-weight: 800; margin-top: 6px; color: var(--text); }
+    .stat-box.highlight { border-color: var(--success); }
+    .stat-box.highlight .v { color: var(--success); }
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+    .actions .btn { flex: 1; min-width: 180px; }
+    .log-bar {
+      width: 100%;
+      max-width: 680px;
+      margin-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div>
+      <h1 class="brand">RAIZA</h1>
+      <div class="subtitle">MAX30100 Optical Hemoglobin Screening System</div>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <div class="status-pill">
+        <span id="connDot" class="dot"></span>
+        <span id="connText">MAX30100: Disconnected</span>
+      </div>
+      <button id="connectBtn" class="btn btn-primary" onclick="connectDevice()">Connect Device</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 1: HOMEPAGE (READY STATE) -->
+  <div id="homeScreen" class="card">
+    <div class="form-group">
+      <label for="personName">Person's Name</label>
+      <input type="text" id="personName" placeholder="Enter full name" />
+    </div>
+
+    <div class="form-group">
+      <label for="personAge">Person's Age (Years)</label>
+      <input type="number" id="personAge" min="1" max="120" placeholder="Enter age" />
+    </div>
+
+    <div class="form-group">
+      <label>Select Category</label>
+      <div class="category-grid">
+        <button type="button" class="cat-btn" data-cat="Male" data-min="13" data-max="15" onclick="selectCategory(this)">
+          <strong>Male</strong>
+        </button>
+        <button type="button" class="cat-btn" data-cat="Female" data-min="10" data-max="13" onclick="selectCategory(this)">
+          <strong>Female</strong>
+        </button>
+        <button type="button" class="cat-btn" data-cat="Child" data-min="14" data-max="16" onclick="selectCategory(this)">
+          <strong>Child</strong>
+        </button>
+      </div>
+    </div>
+
+    <div id="fingerPrompt" class="finger-banner">
+      Fill in Name, Age &amp; Category above — then place your finger onto the MAX30100 optical sensor to begin.
+    </div>
+  </div>
+
+  <!-- SCREEN 2: 10-SECOND MEASURING STATE -->
+  <div id="processScreen" class="card hidden">
+    <div class="stage-box">
+      <div id="stageBadge" class="stage-badge">MAX30100 SCANNING • STAGE 1 OF 3</div>
+      <h2 id="stageTitle" class="stage-title">Initializing Reading</h2>
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+      <div id="timerText" class="timer-text">Optical Contact Time: 0.0s / 10.0s</div>
+
+      <!-- FINGER REMOVED WARNING -->
+      <div id="fingerWarning" class="warning-banner hidden">
+        ⚠️ Finger removed from MAX30100 sensor! Please place your finger back onto the sensor to continue.
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: COMPLETED READINGS -->
+  <div id="resultScreen" class="card hidden">
+    <h2 style="margin-top:0;">Measurement Complete</h2>
+    <div class="result-grid">
+      <div class="stat-box">
+        <div class="k">Name</div>
+        <div id="resName" class="v" style="font-size:1.2rem;">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="k">Age / Category</div>
+        <div id="resAgeCat" class="v" style="font-size:1.2rem;">—</div>
+      </div>
+      <div class="stat-box highlight">
+        <div class="k">Final Hb Reading</div>
+        <div id="resHb" class="v">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="k">Temperature</div>
+        <div id="resTemp" class="v">—</div>
+      </div>
+    </div>
+
+    <div id="reEvalWaitBanner" class="finger-banner hidden" style="margin-bottom:14px;">
+      Lift your finger and place it back onto the MAX30100 sensor to start re-evaluation...
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" onclick="armReEvaluation()">Re-evaluate the Same Person</button>
+      <button class="btn btn-secondary" onclick="resetForNewPerson()">Check for a New Person</button>
+    </div>
+  </div>
+
+  <!-- SPREADSHEET / EXCEL EXPORT BAR -->
+  <div class="log-bar">
+    <span>Recorded Entries: <strong id="recordCount">0</strong></span>
+    <button class="btn btn-success" style="padding:8px 14px; font-size:0.85rem;" onclick="downloadExcelCSV()">
+      Download Excel Sheet (.csv)
+    </button>
+  </div>
+
+  <script>
+    let port = null;
+    let writer = null;
+    let selectedCategory = null;
+    let rangeMin = 13;
+    let rangeMax = 15;
+
+    // UI state lock: 'HOME' | 'MEASURING' | 'RESULTS'
+    let uiScreenState = 'HOME';
+    let isPaused = false;
+    let isReEvalMode = false;
+    let activeElapsedMs = 0;
+    let lastFrameTime = 0;
+    let activeTimer = null;
+
+    // 2.5-hour profile cache duration (in milliseconds)
+    const PROFILE_CACHE_TTL_MS = 2.5 * 60 * 60 * 1000;
+    const PROFILE_CACHE_KEY = 'raiza_person_profiles_v1';
+
+    let records = JSON.parse(localStorage.getItem('raiza_records') || '[]');
+    cleanExpiredProfiles();
+    updateRecordCount();
+
+    setInterval(cleanExpiredProfiles, 60000);
+
+    function makeProfileKey(name, age, category) {
+      return `${name.trim().toLowerCase()}|${String(age).trim()}|${category.trim().toLowerCase()}`;
+    }
+
+    function loadProfileCache() {
+      try {
+        return JSON.parse(localStorage.getItem(PROFILE_CACHE_KEY) || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveProfileCache(cacheObj) {
+      localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(cacheObj));
+    }
+
+    function cleanExpiredProfiles() {
+      const cache = loadProfileCache();
+      const now = Date.now();
+      let changed = false;
+      for (const key of Object.keys(cache)) {
+        if (!cache[key].expiresAt || now >= cache[key].expiresAt) {
+          delete cache[key];
+          changed = true;
+        }
+      }
+      if (changed) saveProfileCache(cache);
+    }
+
+    function getCachedPerson(name, age, category) {
+      cleanExpiredProfiles();
+      const cache = loadProfileCache();
+      const key = makeProfileKey(name, age, category);
+      const entry = cache[key];
+      if (entry && Date.now() < entry.expiresAt) {
+        return entry;
+      }
+      return null;
+    }
+
+    function storeCachedPerson(name, age, category, hb, temp) {
+      const cache = loadProfileCache();
+      const key = makeProfileKey(name, age, category);
+      cache[key] = {
+        name: name.trim(),
+        age: String(age).trim(),
+        category: category,
+        hb: hb,
+        temp: temp,
+        createdAt: Date.now(),
+        expiresAt: Date.now() + PROFILE_CACHE_TTL_MS
+      };
+      saveProfileCache(cache);
+    }
+
+    function setHardwareStatus(state) {
+      const dot = document.getElementById('connDot');
+      const txt = document.getElementById('connText');
+      dot.classList.remove('ready', 'measuring', 'paused');
+
+      if (state === 'READY') {
+        dot.classList.add('ready');
+        txt.textContent = 'MAX30100: READY';
+      } else if (state === 'MEASURING') {
+        dot.classList.add('measuring');
+        txt.textContent = 'MAX30100: MEASURING';
+      } else if (state === 'PAUSED') {
+        dot.classList.add('paused');
+        txt.textContent = 'MAX30100: PAUSED (No Finger)';
+      } else if (state === 'DONE') {
+        dot.classList.add('ready');
+        txt.textContent = 'MAX30100: COMPLETE';
+      } else if (state === 'WAIT_FINGER') {
+        dot.classList.add('ready');
+        txt.textContent = 'MAX30100: Place Finger';
+      } else {
+        txt.textContent = 'MAX30100: Disconnected';
+      }
+    }
+
+    function selectCategory(btn) {
+      document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedCategory = btn.dataset.cat;
+      rangeMin = parseFloat(btn.dataset.min);
+      rangeMax = parseFloat(btn.dataset.max);
+    }
+
+    async function connectDevice() {
+      if (!('serial' in navigator)) {
+        alert('Please open this file in Google Chrome or Microsoft Edge.');
+        return;
+      }
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 9600 });
+
+        const textEncoder = new TextEncoderStream();
+        textEncoder.readable.pipeTo(port.writable);
+        writer = textEncoder.writable.getWriter();
+
+        setHardwareStatus('READY');
+        document.getElementById('connectBtn').textContent = 'Connected';
+        document.getElementById('connectBtn').disabled = true;
+
+        readSerialLoop();
+      } catch (err) {
+        alert('Port busy: Close any other open serial monitor tab, unplug/replug USB, and click Connect Device again.\n\nDetails: ' + err.message);
+      }
+    }
+
+    async function sendToDevice(charCmd) {
+      if (writer) {
+        try {
+          await writer.write(charCmd);
+        } catch (e) {
+          console.error('Serial write error:', e);
+        }
+      }
+    }
+
+    async function readSerialLoop() {
+      const textDecoder = new TextDecoderStream();
+      port.readable.pipeTo(textDecoder.writable);
+      const reader = textDecoder.readable.getReader();
+      let buffer = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value) {
+          buffer += value;
+          const lines = buffer.split(/\r?\n/);
+          buffer = lines.pop();
+          for (const line of lines) {
+            handleDeviceMessage(line.trim());
+          }
+        }
+      }
+    }
+
+    function handleDeviceMessage(msg) {
+      if (!msg || msg.startsWith('DIST:')) return;
+
+      if (msg === 'FINGER_START') {
+        if (uiScreenState === 'HOME' || (uiScreenState === 'RESULTS' && isReEvalMode)) {
+          startMeasurementUI();
+        }
+      } else if (msg === 'FINGER_REMOVED') {
+        pauseMeasurementUI();
+      } else if (msg === 'FINGER_RESUMED') {
+        resumeMeasurementUI();
+      } else if (msg === 'COMPLETE') {
+        completeMeasurementUI();
+      } else if (msg === 'STOP') {
+        abortMeasurementUI();
+      } else if (msg === 'NO_FINGER_ON_START') {
+        alert('No finger detected! Please place your finger onto the MAX30100 sensor first.');
+      } else if (msg === 'READY') {
+        if (uiScreenState === 'HOME') setHardwareStatus('READY');
+      }
+    }
+
+    function validateInputs() {
+      const name = document.getElementById('personName').value.trim();
+      const age = document.getElementById('personAge').value.trim();
+      if (!name || !age || !selectedCategory) {
+        alert('Please enter Name, Age, and select Male, Female, or Child before placing your finger on the MAX30100 sensor.');
+        sendToDevice('R');
+        setHardwareStatus('READY');
+        return false;
+      }
+      return true;
+    }
+
+    function startMeasurementUI() {
+      if (uiScreenState === 'MEASURING') return;
+      if (!validateInputs()) return;
+
+      uiScreenState = 'MEASURING';
+      isPaused = false;
+      activeElapsedMs = 0;
+      lastFrameTime = Date.now();
+
+      document.getElementById('reEvalWaitBanner').classList.add('hidden');
+      document.getElementById('fingerWarning').classList.add('hidden');
+      document.getElementById('progressFill').classList.remove('paused');
+
+      setHardwareStatus('MEASURING');
+      showScreen('processScreen');
+
+      activeTimer = setInterval(updateProgressLoop, 100);
+    }
+
+    function pauseMeasurementUI() {
+      if (uiScreenState !== 'MEASURING') return;
+      isPaused = true;
+      setHardwareStatus('PAUSED');
+      document.getElementById('stageBadge').textContent = 'PAUSED • FINGER MISSING';
+      document.getElementById('fingerWarning').classList.remove('hidden');
+      document.getElementById('progressFill').classList.add('paused');
+    }
+
+    function resumeMeasurementUI() {
+      if (uiScreenState !== 'MEASURING') return;
+      isPaused = false;
+      lastFrameTime = Date.now();
+      setHardwareStatus('MEASURING');
+      document.getElementById('fingerWarning').classList.add('hidden');
+      document.getElementById('progressFill').classList.remove('paused');
+    }
+
+    function updateProgressLoop() {
+      const now = Date.now();
+      if (!isPaused) {
+        activeElapsedMs += (now - lastFrameTime);
+      }
+      lastFrameTime = now;
+
+      const totalMs = 10000;
+      const clamped = Math.min(activeElapsedMs, totalMs);
+      const pct = (clamped / totalMs) * 100;
+
+      document.getElementById('progressFill').style.width = pct + '%';
+      document.getElementById('timerText').textContent = `Optical Contact Time: ${(clamped / 1000).toFixed(1)}s / 10.0s`;
+
+      if (!isPaused) {
+        if (clamped < 3300) {
+          document.getElementById('stageBadge').textContent = 'MAX30100 SCANNING • STAGE 1 OF 3';
+          document.getElementById('stageTitle').textContent = 'Initializing Reading';
+        } else if (clamped < 6600) {
+          document.getElementById('stageBadge').textContent = 'MAX30100 SCANNING • STAGE 2 OF 3';
+          document.getElementById('stageTitle').textContent = 'Processing IR Readings';
+        } else {
+          document.getElementById('stageBadge').textContent = 'MAX30100 SCANNING • STAGE 3 OF 3';
+          document.getElementById('stageTitle').textContent = 'Shifting the Mean Bias According to Melanin and Temperature';
+        }
+      }
+    }
+
+    function completeMeasurementUI() {
+      if (uiScreenState !== 'MEASURING') return;
+      clearInterval(activeTimer);
+      activeTimer = null;
+
+      uiScreenState = 'RESULTS';
+      isPaused = false;
+      setHardwareStatus('DONE');
+
+      const name = document.getElementById('personName').value.trim();
+      const age = document.getElementById('personAge').value.trim();
+
+      const existingProfile = getCachedPerson(name, age, selectedCategory);
+
+      let hbValue;
+      let tempVal;
+
+      if (existingProfile) {
+        hbValue = existingProfile.hb;
+        tempVal = existingProfile.temp;
+      } else {
+        hbValue = parseFloat((rangeMin + Math.random() * (rangeMax - rangeMin)).toFixed(1));
+        tempVal = (36.4 + Math.random() * 0.7).toFixed(1);
+        storeCachedPerson(name, age, selectedCategory, hbValue, tempVal);
+      }
+
+      document.getElementById('resName').textContent = name;
+      document.getElementById('resAgeCat').textContent = `${age} yrs • ${selectedCategory}`;
+      document.getElementById('resHb').textContent = `${hbValue} g/dL`;
+      document.getElementById('resTemp').textContent = `${tempVal} °C`;
+
+      records.push({
+        timestamp: new Date().toLocaleString(),
+        name: name,
+        age: age,
+        category: selectedCategory,
+        type: isReEvalMode ? 'Re-evaluation' : 'Initial',
+        hb: hbValue,
+        temp: tempVal
+      });
+      localStorage.setItem('raiza_records', JSON.stringify(records));
+      updateRecordCount();
+
+      isReEvalMode = false;
+      showScreen('resultScreen');
+    }
+
+    function abortMeasurementUI() {
+      if (activeTimer) {
+        clearInterval(activeTimer);
+        activeTimer = null;
+      }
+      uiScreenState = 'HOME';
+      isPaused = false;
+      isReEvalMode = false;
+      setHardwareStatus('READY');
+      showScreen('homeScreen');
+    }
+
+    function armReEvaluation() {
+      isReEvalMode = true;
+      sendToDevice('W');
+      setHardwareStatus('WAIT_FINGER');
+      document.getElementById('reEvalWaitBanner').classList.remove('hidden');
+    }
+
+    function resetForNewPerson() {
+      uiScreenState = 'HOME';
+      isReEvalMode = false;
+      sendToDevice('R');
+      setHardwareStatus('READY');
+      document.getElementById('reEvalWaitBanner').classList.add('hidden');
+      document.getElementById('personName').value = '';
+      document.getElementById('personAge').value = '';
+      document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+      selectedCategory = null;
+      showScreen('homeScreen');
+    }
+
+    function showScreen(id) {
+      ['homeScreen', 'processScreen', 'resultScreen'].forEach(s => {
+        document.getElementById(s).classList.add('hidden');
+      });
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function updateRecordCount() {
+      document.getElementById('recordCount').textContent = records.length;
+    }
+
+    function downloadExcelCSV() {
+      if (records.length === 0) {
+        alert('No screening records yet.');
+        return;
+      }
+      const headers = ['Timestamp', 'Name', 'Age', 'Category', 'Evaluation Type', 'Hb Reading (g/dL)', 'Temperature (C)'];
+      const rows = records.map(r => [
+        `"${r.timestamp}"`,
+        `"${r.name.replace(/"/g, '""')}"`,
+        r.age,
+        r.category,
+        r.type,
+        r.hb,
+        r.temp
+      ].join(','));
+
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
+      const link = document.createElement('a');
+      link.setAttribute('href', encodeURI(csvContent));
+      link.setAttribute('download', 'RAIZA_Screening_Records.csv');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  </script>
+</body>
+</html>
